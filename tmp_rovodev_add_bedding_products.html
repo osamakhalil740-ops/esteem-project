@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Add Bedding Products - Admin Script</title>
+    <meta charset="UTF-8">
+</head>
+<body>
+    <h1>Add Bedding Products to Firestore</h1>
+    <p>This script will add 5 bedding products with your ImgBB images.</p>
+    <button id="addProducts" style="padding: 15px 30px; font-size: 18px; background: #1DBF73; color: white; border: none; border-radius: 8px; cursor: pointer;">
+        Add Products to Database
+    </button>
+    <div id="status" style="margin-top: 20px; font-family: monospace;"></div>
+
+    <!-- Firebase SDK -->
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+        import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+        import { getFirestore, collection, addDoc, Timestamp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+
+        // Your Firebase config (from .env.local)
+        const firebaseConfig = {
+            apiKey: "AIzaSyAW0AS7uu9nBVbUTRxWgupNJaLTr195G9o",
+            authDomain: "esteem-media-website.firebaseapp.com",
+            projectId: "esteem-media-website",
+            storageBucket: "esteem-media-website.firebasestorage.app",
+            messagingSenderId: "652467527498",
+            appId: "1:652467527498:web:bce9b8e4a50e2dd4dcb2d3",
+            measurementId: "G-6PSQYCRW5J"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const statusDiv = document.getElementById('status');
+        const addButton = document.getElementById('addProducts');
+
+        // Products data with ImgBB URLs
+        const products = [
+            {
+                categoryId: "3",
+                categorySlug: "bedding",
+                name: "Premium Bedding Set",
+                nameAr: "طقم مفروشات فاخر",
+                description: "High-quality bedding set with premium materials and elegant design",
+                descriptionAr: "طقم مفروشات عالي الجودة بمواد فاخرة وتصميم أنيق",
+                imageUrls: ["https://i.ibb.co/xS33bY76/Whats-App-Image-2025-12-07-at-2-06-39-PM-4.jpg"],
+                videoUrls: [],
+                features: [],
+                featuresAr: [],
+                isPublished: true
+            },
+            {
+                categoryId: "3",
+                categorySlug: "bedding",
+                name: "Luxury Bedding Collection",
+                nameAr: "مجموعة مفروشات فاخرة",
+                description: "Elegant bedding collection for a comfortable sleep experience",
+                descriptionAr: "مجموعة مفروشات أنيقة لتجربة نوم مريحة",
+                imageUrls: ["https://i.ibb.co/VpBG2DXp/Whats-App-Image-2025-12-07-at-2-06-39-PM-3.jpg"],
+                videoUrls: [],
+                features: [],
+                featuresAr: [],
+                isPublished: true
+            },
+            {
+                categoryId: "3",
+                categorySlug: "bedding",
+                name: "Comfort Bedding Set",
+                nameAr: "طقم مفروشات مريح",
+                description: "Comfortable bedding set designed for maximum relaxation",
+                descriptionAr: "طقم مفروشات مريح مصمم لأقصى درجات الاسترخاء",
+                imageUrls: ["https://i.ibb.co/JWB94Gn5/Whats-App-Image-2025-12-07-at-2-06-39-PM-2.jpg"],
+                videoUrls: [],
+                features: [],
+                featuresAr: [],
+                isPublished: true
+            },
+            {
+                categoryId: "3",
+                categorySlug: "bedding",
+                name: "Modern Bedding Style",
+                nameAr: "مفروشات بتصميم عصري",
+                description: "Modern style bedding with contemporary design elements",
+                descriptionAr: "مفروشات بتصميم عصري مع عناصر تصميم معاصرة",
+                imageUrls: ["https://i.ibb.co/MktvHmLr/Whats-App-Image-2025-12-07-at-2-06-39-PM-1.jpg"],
+                videoUrls: [],
+                features: [],
+                featuresAr: [],
+                isPublished: true
+            },
+            {
+                categoryId: "3",
+                categorySlug: "bedding",
+                name: "Classic Bedding Collection",
+                nameAr: "مجموعة مفروشات كلاسيكية",
+                description: "Classic bedding collection with timeless elegance",
+                descriptionAr: "مجموعة مفروشات كلاسيكية بأناقة خالدة",
+                imageUrls: ["https://i.ibb.co/G3J0CYv8/Whats-App-Image-2025-12-07-at-2-06-38-PM-2.jpg"],
+                videoUrls: [],
+                features: [],
+                featuresAr: [],
+                isPublished: true
+            }
+        ];
+
+        function log(message, color = 'black') {
+            const p = document.createElement('p');
+            p.style.color = color;
+            p.textContent = message;
+            statusDiv.appendChild(p);
+        }
+
+        // Check auth status
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                log(`✓ Logged in as: ${user.email}`, 'green');
+                addButton.disabled = false;
+            } else {
+                log('✗ Not logged in! Please login first at: https://esteem-media-website.web.app/#/login', 'red');
+                addButton.disabled = true;
+            }
+        });
+
+        addButton.addEventListener('click', async () => {
+            const user = auth.currentUser;
+            if (!user) {
+                log('✗ Please login first!', 'red');
+                window.open('https://esteem-media-website.web.app/#/login', '_blank');
+                return;
+            }
+
+            addButton.disabled = true;
+            addButton.textContent = 'Adding Products...';
+            log('Starting to add products...', 'blue');
+
+            try {
+                const productsRef = collection(db, 'products');
+                let successCount = 0;
+
+                for (let i = 0; i < products.length; i++) {
+                    const product = products[i];
+                    log(`Adding product ${i + 1}/${products.length}: ${product.name}...`);
+
+                    const productData = {
+                        ...product,
+                        createdBy: user.email,
+                        createdAt: Timestamp.now(),
+                        updatedAt: Timestamp.now()
+                    };
+
+                    const docRef = await addDoc(productsRef, productData);
+                    log(`✓ Product added with ID: ${docRef.id}`, 'green');
+                    successCount++;
+                }
+
+                log(`\n✓✓✓ SUCCESS! Added ${successCount} products to Bedding category!`, 'green');
+                log('\nView them at: https://esteem-media-website.web.app/#/categories/bedding', 'blue');
+                addButton.textContent = '✓ Products Added!';
+                addButton.style.background = '#16A34A';
+
+            } catch (error) {
+                log(`✗ Error: ${error.message}`, 'red');
+                console.error('Full error:', error);
+                addButton.disabled = false;
+                addButton.textContent = 'Retry';
+            }
+        });
+    </script>
+</body>
+</html>

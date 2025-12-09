@@ -1,0 +1,31 @@
+// Firebase Storage Security Rules for Esteem Media
+// Copy and paste these rules into Firebase Console → Storage → Rules
+
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    
+    // Helper function to check if user is an admin
+    function isAdmin() {
+      return request.auth != null && 
+        firestore.get(/databases/(default)/documents/admins/$(request.auth.uid)).data != null;
+    }
+    
+    // Products folder - for product images and videos
+    match /products/{category}/{productId}/{fileName} {
+      // Only admins can upload/delete files
+      allow write, delete: if isAdmin();
+      
+      // Anyone can read (files will be linked to published products)
+      allow read: if true;
+    }
+    
+    // Temporary uploads folder (for admin uploads before product creation)
+    match /temp/{userId}/{fileName} {
+      // Users can only write to their own temp folder
+      allow write: if request.auth != null && request.auth.uid == userId && isAdmin();
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow delete: if request.auth != null && request.auth.uid == userId && isAdmin();
+    }
+  }
+}

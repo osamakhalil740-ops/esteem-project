@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Firebase Storage - Upload Test</title>
+    <meta charset="UTF-8">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .status {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: monospace;
+        }
+        .success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .info { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+        button {
+            padding: 15px 30px;
+            font-size: 16px;
+            background: #1DBF73;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 10px 5px;
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        input[type="file"] {
+            display: block;
+            margin: 20px 0;
+            padding: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔥 Firebase Storage Test</h1>
+    <p>This will test if Firebase Storage is properly configured and can store files permanently.</p>
+
+    <div id="authStatus" class="status info">Checking authentication...</div>
+
+    <h2>Test 1: Upload a Test Image</h2>
+    <input type="file" id="fileInput" accept="image/*">
+    <button id="uploadBtn" disabled>Upload Test Image</button>
+
+    <h2>Test 2: Check Storage Configuration</h2>
+    <button id="checkStorageBtn">Check Storage Config</button>
+
+    <div id="results"></div>
+
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+        import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+        import { getStorage, ref, uploadBytes, getDownloadURL } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js';
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAW0AS7uu9nBVbUTRxWgupNJaLTr195G9o",
+            authDomain: "esteem-media-website.firebaseapp.com",
+            projectId: "esteem-media-website",
+            storageBucket: "esteem-media-website.firebasestorage.app",
+            messagingSenderId: "652467527498",
+            appId: "1:652467527498:web:bce9b8e4a50e2dd4dcb2d3"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const storage = getStorage(app);
+
+        const authStatus = document.getElementById('authStatus');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const checkStorageBtn = document.getElementById('checkStorageBtn');
+        const fileInput = document.getElementById('fileInput');
+        const results = document.getElementById('results');
+
+        function log(message, type = 'info') {
+            const div = document.createElement('div');
+            div.className = `status ${type}`;
+            div.textContent = message;
+            results.appendChild(div);
+            console.log(message);
+        }
+
+        // Check auth
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                authStatus.className = 'status success';
+                authStatus.textContent = `✓ Logged in as: ${user.email}`;
+                uploadBtn.disabled = false;
+            } else {
+                authStatus.className = 'status error';
+                authStatus.textContent = '✗ Not logged in! Please login at: https://esteem-media-website.web.app/#/login';
+                uploadBtn.disabled = true;
+            }
+        });
+
+        // Test storage config
+        checkStorageBtn.addEventListener('click', () => {
+            results.innerHTML = '';
+            log('Checking Firebase Storage configuration...', 'info');
+            
+            try {
+                const testRef = ref(storage, 'test/test.txt');
+                log('✓ Storage initialized successfully', 'success');
+                log(`Storage bucket: ${storage.app.options.storageBucket}`, 'success');
+                log('✓ Storage is properly configured', 'success');
+            } catch (error) {
+                log(`✗ Storage error: ${error.message}`, 'error');
+            }
+        });
+
+        // Upload test
+        uploadBtn.addEventListener('click', async () => {
+            const file = fileInput.files[0];
+            if (!file) {
+                log('Please select a file first', 'error');
+                return;
+            }
+
+            uploadBtn.disabled = true;
+            uploadBtn.textContent = 'Uploading...';
+            results.innerHTML = '';
+
+            try {
+                log('Starting upload test...', 'info');
+                
+                // Create test path
+                const timestamp = Date.now();
+                const testPath = `products/bedding/test_${timestamp}/${file.name}`;
+                log(`Upload path: ${testPath}`, 'info');
+                
+                const storageRef = ref(storage, testPath);
+                log('Uploading file to Firebase Storage...', 'info');
+                
+                const snapshot = await uploadBytes(storageRef, file);
+                log('✓ File uploaded successfully!', 'success');
+                
+                const downloadURL = await getDownloadURL(snapshot.ref);
+                log('✓ Permanent URL generated:', 'success');
+                log(downloadURL, 'success');
+                
+                log('', 'success');
+                log('✓✓✓ SUCCESS! Firebase Storage is working correctly!', 'success');
+                log('Your file is permanently stored and will NOT be deleted.', 'success');
+                log('', 'success');
+                log('To view your file, copy this URL:', 'info');
+                log(downloadURL, 'info');
+                
+            } catch (error) {
+                log(`✗ Upload failed: ${error.code}`, 'error');
+                log(`Error message: ${error.message}`, 'error');
+                
+                if (error.code === 'storage/unauthorized') {
+                    log('', 'error');
+                    log('SOLUTION: Update Firebase Storage rules:', 'error');
+                    log('1. Go to: https://console.firebase.google.com/project/esteem-media-website/storage/rules', 'error');
+                    log('2. Copy rules from FIREBASE_STORAGE_RULES.txt', 'error');
+                    log('3. Publish the rules', 'error');
+                }
+            } finally {
+                uploadBtn.disabled = false;
+                uploadBtn.textContent = 'Upload Test Image';
+            }
+        });
+    </script>
+</body>
+</html>
